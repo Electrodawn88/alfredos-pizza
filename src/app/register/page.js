@@ -6,8 +6,11 @@ export const metadata = {
 
 export default function RegisterPage() {
   return (
-    <section className="flex flex-1 items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(124,58,237,0.18),_transparent_60%)] p-6">
-      <RegisterForm />
+    <section className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-16">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(231,162,59,0.12),transparent_55%)]" />
+      <div className="relative w-full max-w-md">
+        <RegisterForm />
+      </div>
     </section>
   );
 }

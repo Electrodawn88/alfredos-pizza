@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deleteProduct } from "../actions/products.actions";
+import Logo from "./Logo";
 
 export function CardProduct({ product }) {
   const router = useRouter();
@@ -28,34 +29,42 @@ export function CardProduct({ product }) {
   };
 
   return (
-    <article className="flex w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 shadow-lg transition-colors hover:border-violet-800">
-      <div className="relative h-48 w-full bg-zinc-900">
+    <article className="group flex w-full flex-col border border-line bg-panel transition-colors hover:border-crust/60">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-night">
         {product.image_url ? (
           <Image
             src={product.image_url}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, 384px"
-            className="object-cover"
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-4xl" aria-hidden="true">
-            🍕
+          <div className="flex h-full w-full items-center justify-center">
+            <Logo className="size-20 opacity-70" />
           </div>
         )}
+        <span className="absolute left-2 top-2 border border-line bg-night/85 px-2 py-1 text-[10px] font-semibold text-dough">
+          En carta
+        </span>
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h2 className="text-lg font-bold text-zinc-50">{product.name}</h2>
-        <p className="flex-1 text-sm text-zinc-400">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-display text-xl leading-tight text-paper">
+            {product.name}
+          </h2>
+          <span className="whitespace-nowrap font-semibold tabular-nums text-crust">
+            ${Number(product.price).toFixed(2)}
+          </span>
+        </div>
+
+        <p className="flex-1 text-sm leading-relaxed text-dough/70">
           {product.description || "Sin descripción."}
-        </p>
-        <p className="text-xl font-bold text-amber-400">
-          ${Number(product.price).toFixed(2)}
         </p>
 
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-ember">
             {error}
           </p>
         )}
@@ -63,7 +72,7 @@ export function CardProduct({ product }) {
         <div className="mt-2 flex gap-2">
           <Link
             href={`/product/${product.id}/edit`}
-            className="flex-1 rounded-xl border border-zinc-700 px-3 py-2 text-center text-sm font-semibold text-zinc-200 transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+            className="flex-1 rounded-[3px] border border-line-strong px-3 py-2 text-center text-sm font-semibold text-dough transition-colors hover:border-crust hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust"
           >
             Editar
           </Link>
@@ -71,7 +80,7 @@ export function CardProduct({ product }) {
             type="button"
             onClick={handleDelete}
             disabled={isPending}
-            className="flex-1 rounded-xl bg-red-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 disabled:opacity-50"
+            className="flex-1 rounded-[3px] border border-sauce/60 px-3 py-2 text-sm font-semibold text-ember transition-colors hover:bg-sauce hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember disabled:opacity-50"
           >
             {isPending ? "Eliminando..." : "Eliminar"}
           </button>

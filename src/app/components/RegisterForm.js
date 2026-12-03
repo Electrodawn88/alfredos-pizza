@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Logo from "./Logo";
 import { register } from "../actions/auth.actions";
+
+const inputClass =
+  "mt-1 w-full rounded-[3px] border border-ink/25 bg-paper-2/50 px-3 py-2 text-ink outline-none transition-colors placeholder:text-ink/40 focus:border-sauce focus:ring-2 focus:ring-sauce/25";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -49,15 +53,18 @@ export function RegisterForm() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-violet-900/60 bg-zinc-950/80 p-6 shadow-[0_0_40px_-10px_rgba(124,58,237,0.5)]">
-      <h1 className="mb-1 text-3xl font-bold text-zinc-50">Crear cuenta</h1>
-      <p className="mb-6 text-sm text-zinc-400">
-        Únete al turno de noche de Alfredo&apos;s Pizza.
-      </p>
+    <div className="paper-grain relative w-full border border-ink/20 bg-paper p-6 text-ink shadow-[10px_10px_0_rgba(0,0,0,0.45)] sm:p-8">
+      <div className="mb-6 flex items-center gap-3 border-b border-ink/25 pb-5">
+        <Logo className="size-11" />
+        <div>
+          <p className="text-xs font-semibold text-sauce">Alta de personal</p>
+          <h1 className="font-display text-2xl">Crear cuenta</h1>
+        </div>
+      </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
-          <label htmlFor="email" className="text-sm font-semibold text-zinc-300">
+          <label htmlFor="email" className="text-sm font-semibold text-ink/80">
             Email
           </label>
           <input
@@ -67,12 +74,12 @@ export function RegisterForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 outline-none transition-colors focus:border-violet-500 focus:ring-2 focus:ring-violet-500/40"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="text-sm font-semibold text-zinc-300">
+          <label htmlFor="password" className="text-sm font-semibold text-ink/80">
             Contraseña
           </label>
           <input
@@ -83,12 +90,12 @@ export function RegisterForm() {
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 outline-none transition-colors focus:border-violet-500 focus:ring-2 focus:ring-violet-500/40"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label htmlFor="confirmPassword" className="text-sm font-semibold text-zinc-300">
+          <label htmlFor="confirmPassword" className="text-sm font-semibold text-ink/80">
             Confirmar contraseña
           </label>
           <input
@@ -99,18 +106,24 @@ export function RegisterForm() {
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 outline-none transition-colors focus:border-violet-500 focus:ring-2 focus:ring-violet-500/40"
+            className={inputClass}
           />
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-red-950/60 px-3 py-2 text-sm text-red-300">
+          <p
+            role="alert"
+            className="border border-sauce/30 bg-sauce/10 px-3 py-2 text-sm text-sauce"
+          >
             {error}
           </p>
         )}
 
         {notice && (
-          <p role="status" className="rounded-lg bg-violet-950/60 px-3 py-2 text-sm text-violet-200">
+          <p
+            role="status"
+            className="border border-ink/20 bg-sage/20 px-3 py-2 text-sm text-ink"
+          >
             {notice}
           </p>
         )}
@@ -118,15 +131,15 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-violet-600 px-4 py-2 font-bold text-white transition-colors hover:bg-violet-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:opacity-50"
+          className="w-full rounded-[3px] bg-sauce px-4 py-2.5 font-bold text-paper transition-colors hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sauce disabled:opacity-50"
         >
           {loading ? "Creando cuenta..." : "Registrarme"}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-zinc-400">
+      <p className="mt-6 border-t border-dashed border-ink/25 pt-4 text-center text-sm text-ink/70">
         ¿Ya tienes cuenta?{" "}
-        <Link href="/login" className="font-semibold text-violet-400 hover:text-violet-300">
+        <Link href="/login" className="font-semibold text-sauce hover:text-ink">
           Inicia sesión
         </Link>
       </p>
