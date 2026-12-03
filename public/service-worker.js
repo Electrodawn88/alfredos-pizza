@@ -8,7 +8,7 @@ const PRECACHE_URLS = [
   "/icons/icon-512.png",
 ];
 
-const PUBLIC_PAGES = new Set(["/", "/contact", "/login", "/register"]);
+const PUBLIC_PAGES = new Set(["/", "/contact", "/login", "/register", "/product"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

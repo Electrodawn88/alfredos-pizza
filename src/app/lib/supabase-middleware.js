@@ -2,12 +2,18 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 
 const PUBLIC_PATHS = ["/", "/contact", "/login", "/register", "/auth"];
+const EXACT_PUBLIC_PATHS = ["/product"];
 
 function isPublicPath(pathname) {
+  const normalized =
+    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+
+  if (EXACT_PUBLIC_PATHS.includes(normalized)) return true;
+
   return PUBLIC_PATHS.some((path) =>
     path === "/"
-      ? pathname === "/"
-      : pathname === path || pathname.startsWith(`${path}/`)
+      ? normalized === "/"
+      : normalized === path || normalized.startsWith(`${path}/`)
   );
 }
 

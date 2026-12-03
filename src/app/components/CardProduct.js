@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { deleteProduct } from "../actions/products.actions";
 import Logo from "./Logo";
 
-export function CardProduct({ product }) {
+export function CardProduct({ product, canManage = false }) {
   const router = useRouter();
   const [error, setError] = useState(null);
   const [isPending, startTransition] = useTransition();
@@ -63,28 +63,30 @@ export function CardProduct({ product }) {
           {product.description || "Sin descripción."}
         </p>
 
-        {error && (
+        {canManage && error && (
           <p role="alert" className="text-sm text-ember">
             {error}
           </p>
         )}
 
-        <div className="mt-2 flex gap-2">
-          <Link
-            href={`/product/${product.id}/edit`}
-            className="flex-1 rounded-[3px] border border-line-strong px-3 py-2 text-center text-sm font-semibold text-dough transition-colors hover:border-crust hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust"
-          >
-            Editar
-          </Link>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={isPending}
-            className="flex-1 rounded-[3px] border border-sauce/60 px-3 py-2 text-sm font-semibold text-ember transition-colors hover:bg-sauce hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember disabled:opacity-50"
-          >
-            {isPending ? "Eliminando..." : "Eliminar"}
-          </button>
-        </div>
+        {canManage && (
+          <div className="mt-2 flex gap-2">
+            <Link
+              href={`/product/${product.id}/edit`}
+              className="flex-1 rounded-[3px] border border-line-strong px-3 py-2 text-center text-sm font-semibold text-dough transition-colors hover:border-crust hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust"
+            >
+              Editar
+            </Link>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={isPending}
+              className="flex-1 rounded-[3px] border border-sauce/60 px-3 py-2 text-sm font-semibold text-ember transition-colors hover:bg-sauce hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember disabled:opacity-50"
+            >
+              {isPending ? "Eliminando..." : "Eliminar"}
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );
