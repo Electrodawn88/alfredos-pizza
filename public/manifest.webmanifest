@@ -4,8 +4,8 @@
   "description": "Pizzas artesanales con un toque de misterio.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#7c3aed",
+  "background_color": "#0e0b08",
+  "theme_color": "#e7a23b",
   "icons": [
     {
       "src": "/icons/icon-192.png",

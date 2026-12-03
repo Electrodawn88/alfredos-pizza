@@ -7,26 +7,26 @@ export async function HeaderAuth() {
 
   if (!user) {
     return (
-      <div className="ml-1 flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <Link
           href="/login"
-          className="rounded-full px-3 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+          className="rounded-sm px-2 py-2 text-[13px] font-semibold text-dough transition-colors hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust sm:px-3 sm:text-sm"
         >
-          Login
+          Entrar
         </Link>
         <Link
           href="/register"
-          className="rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-violet-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+          className="rounded-[3px] bg-crust px-3 py-2 text-[13px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust sm:px-4 sm:text-sm"
         >
-          Registro
+          Crear cuenta
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="ml-1 flex items-center gap-3 border-l border-zinc-800 pl-3">
-      <span className="hidden max-w-[12rem] truncate text-sm text-zinc-400 sm:block">
+    <div className="flex items-center gap-3 border-l border-line pl-3">
+      <span className="hidden max-w-[10rem] truncate text-xs text-muted sm:block">
         {user.email}
       </span>
       <LogoutButton />
