@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getUser } from "../../../actions/auth.actions";
 import { getProductById } from "../../../actions/products.actions";
 import { ProductForm } from "../../../components/ProductForm";
 
@@ -8,6 +9,9 @@ export const metadata = {
 };
 
 export default async function EditProductPage({ params }) {
+  const user = await getUser();
+  if (!user) redirect("/login");
+
   const { id } = await params;
   const product = await getProductById(id);
 
@@ -22,7 +26,7 @@ export default async function EditProductPage({ params }) {
         href="/product"
         className="relative self-center text-sm text-dough transition-colors hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust"
       >
-        Volver al catálogo
+        Volver al menú
       </Link>
       <div className="relative w-full max-w-xl">
         <ProductForm mode="edit" product={product} />
