@@ -1,97 +1,115 @@
+const STATIC_CACHE = "alfredos-static-v1";
+const IMAGE_CACHE = "alfredos-images-v1";
 
-const CACHE_NAME = 'v1-cache-app';
-const IMAGE_CACHE_NAME = 'imagenes-supabase-v1';
+const PRECACHE_URLS = [
+  "/manifest.webmanifest",
+  "/offline.html",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+];
 
-// Recursos estáticos que se guardarán en caché en la instalación
-const STATIC_ASSETS = ['/']
+const PUBLIC_PAGES = new Set(["/", "/contact", "/login", "/register"]);
 
-// 1. Evento de Instalación: Pre-caché de recursos críticos
-self.addEventListener('install', (event) => {
-    console.log('[SW] Instalando Service Worker...');
-    event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => {
-            console.log('[SW] Cacheando recursos estáticos');
-            return cache.addAll(STATIC_ASSETS);
-        })
-    );
-    self.skipWaiting();
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
+  );
+  self.skipWaiting();
 });
 
-// 2. Evento de Activación: Limpieza de cachés antiguas
-self.addEventListener('activate', (event) => {
-    console.log('[SW] Activando Service Worker...');
-    event.waitUntil(
-        caches.keys().then((cacheNames) => {
-            return Promise.all(
-                cacheNames.map((cache) => {
-                    // Mantenemos solo las cachés activas (App e Imágenes)
-                    if (cache !== CACHE_NAME && cache !== IMAGE_CACHE_NAME) {
-                        console.log('[SW] Borrando caché antigua:', cache);
-                        return caches.delete(cache);
-                    }
-                })
-            );
-        })
-    );
-    self.clients.claim();
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames
+          .filter((name) => name !== STATIC_CACHE && name !== IMAGE_CACHE)
+          .map((name) => caches.delete(name))
+      )
+    )
+  );
+  self.clients.claim();
 });
 
-// 3. Evento Fetch: Manejo de Peticiones
-self.addEventListener('fetch', (event) => {
-    // Ignorar peticiones que no sean GET o esquemas no soportados (ej. extensiones)
-    if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) return;
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "CLEAR_CACHES") {
+    event.waitUntil(
+      caches.keys().then((cacheNames) =>
+        Promise.all(cacheNames.map((name) => caches.delete(name)))
+      )
+    );
+  }
+});
 
-    const url = new URL(event.request.url);
+function isSupabaseProductImage(url) {
+  return url.pathname.startsWith("/storage/v1/object/public/upload-products/");
+}
 
-    if (
-        url.hostname.includes('supabase.co') ||
-        url.pathname.startsWith('/_next/image')
-    ) {
-        event.respondWith(
-            caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
-                if (cachedResponse) {
-                    console.log('[SW] Imagen entregada desde caché:', event.request.url);
-                    return cachedResponse;
-                }
+function isNextPublicImage(url) {
+  return (
+    url.origin === self.location.origin &&
+    url.pathname === "/_next/image" &&
+    url.search.includes("upload-products")
+  );
+}
 
-                // Si no está, la buscamos en la red y la guardamos
-                return fetch(event.request).then((networkResponse) => {
-                    if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
-                        const responseToCache = networkResponse.clone();
-                        caches.open(IMAGE_CACHE_NAME).then((cache) => {
-                            cache.put(event.request, responseToCache);
-                        });
-                    }
-                    return networkResponse;
-                });
-            })
-        );
-        return;
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+
+  if (cached) return cached;
+
+  const response = await fetch(request);
+  if (response && response.ok) {
+    cache.put(request, response.clone());
+  }
+  return response;
+}
+
+async function networkOnly(request) {
+  return fetch(request);
+}
+
+async function navigationNetworkFirst(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    const url = new URL(request.url);
+    if (PUBLIC_PAGES.has(url.pathname)) {
+      const offline = await caches.match("/offline.html");
+      if (offline) return offline;
     }
+    throw new Error("Offline");
+  }
+}
 
-    //Network First (fallback to Cache)
-    event.respondWith(
-        fetch(event.request)
-            .then((networkResponse) => {
-                if (networkResponse && networkResponse.status === 200) {
-                    const responseToCache = networkResponse.clone();
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, responseToCache);
-                    });
-                }
-                return networkResponse;
-            })
-            .catch(async () => {
-                // Si no hay red (Offline)
-                // 1. Buscamos la petición exacta
-                const cachedResponse = await caches.match(event.request);
-                if (cachedResponse) return cachedResponse;
-                // 2. Si falló la petición de datos, intentamos entregar el HTML de la página base
-                const cachedPage = await caches.match(url.pathname);
-                if (cachedPage) return cachedPage;
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
 
-                // 3.Si la página nunca se visitó online, envía a la raíz '/'
-                return caches.match('/');
-            })
-    );
+  if (request.method !== "GET" || !request.url.startsWith("http")) return;
+
+  const url = new URL(request.url);
+
+  // Assets estáticos inmutables de Next.js
+  if (
+    url.origin === self.location.origin &&
+    url.pathname.startsWith("/_next/static/")
+  ) {
+    event.respondWith(cacheFirst(request, STATIC_CACHE));
+    return;
+  }
+
+  // Imágenes públicas del bucket de productos
+  if (isSupabaseProductImage(url) || isNextPublicImage(url)) {
+    event.respondWith(cacheFirst(request, IMAGE_CACHE));
+    return;
+  }
+
+  // Navegación: network-first sin guardar HTML ni respuestas RSC
+  if (request.mode === "navigate") {
+    event.respondWith(navigationNetworkFirst(request));
+    return;
+  }
+
+  // Todo lo demás: solo red (nunca cachear datos autenticados)
+  event.respondWith(networkOnly(request));
 });
