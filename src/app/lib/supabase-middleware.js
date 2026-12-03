@@ -1,72 +1,65 @@
-import { createServerClient } from '@supabase/ssr'
-import { NextResponse } from 'next/server'
- 
-// Rutas accesibles sin sesión. El resto queda protegido por el middleware.
-const PUBLIC_PATHS = ['/login', '/auth']
- 
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse } from "next/server";
+
+const PUBLIC_PATHS = ["/", "/contact", "/login", "/register", "/auth"];
+
 function isPublicPath(pathname) {
-  return PUBLIC_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`)
-  )
+  return PUBLIC_PATHS.some((path) =>
+    path === "/"
+      ? pathname === "/"
+      : pathname === path || pathname.startsWith(`${path}/`)
+  );
 }
- 
+
 export async function updateSession(request) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
- 
-  // Se crea un cliente nuevo en cada petición para evitar compartir estado entre usuarios
+  let supabaseResponse = NextResponse.next({ request });
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
       cookies: {
         getAll() {
-          return request.cookies.getAll()
+          return request.cookies.getAll();
         },
-        setAll(cookiesToSet, headers) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-         
-          supabaseResponse = NextResponse.next({
-            request,
-          })
- 
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          );
+          supabaseResponse = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
-          )
- 
-          if (headers) {
-            Object.entries(headers).forEach(([key, value]) =>
-              supabaseResponse.headers.set(key, value)
-            )
-          }
+          );
         },
       },
     }
-  )
- 
-  // IMPORTANTE: No colocar código pesado entre createServerClient y la lectura del usuario/claims
-  const { data: { user } } = await supabase.auth.getUser()
- 
-  // Protección de rutas: todo requiere sesión salvo PUBLIC_PATHS
-  const { pathname } = request.nextUrl
- 
+  );
+
+  // IMPORTANTE: No ejecutar código pesado entre createServerClient y getUser.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+
+  const redirectTo = (pathnameTo) => {
+    const url = request.nextUrl.clone();
+    url.pathname = pathnameTo;
+    url.search = "";
+    const response = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      response.cookies.set(cookie);
+    });
+    return response;
+  };
+
   if (!user && !isPublicPath(pathname)) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    // Evita bucles de redirección si el usuario ya viene del login
-    url.search = ''
-    return NextResponse.redirect(url)
+    return redirectTo("/login");
   }
- 
-  // Un usuario autenticado no necesita ver el formulario de login
-  if (user && pathname === '/login') {
-    const url = request.nextUrl.clone()
-    url.pathname = '/'
-    url.search = ''
-    return NextResponse.redirect(url)
+
+  if (user && (pathname === "/login" || pathname === "/register")) {
+    return redirectTo("/");
   }
- 
-  // IMPORTANTE: Retornar siempre supabaseResponse para mantener las cookies sincronizadas
-  return supabaseResponse
+
+  return supabaseResponse;
 }
