@@ -70,13 +70,19 @@ function parseNamePrice(formData) {
   return { error: null, name, description, price };
 }
 
-export async function getProducts() {
+export async function getProducts(limit) {
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("products")
     .select("*")
     .order("created_at", { ascending: false });
+
+  if (Number.isInteger(limit) && limit > 0) {
+    query = query.limit(limit);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     return [];

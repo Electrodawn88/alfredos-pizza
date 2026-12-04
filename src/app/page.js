@@ -1,24 +1,8 @@
 import Link from "next/link";
+import { getProducts } from "./actions/products.actions";
+import { CardProduct } from "./components/CardProduct";
 import { SecurityFeed } from "./components/SecurityFeed";
 import { CameraScene } from "./components/CameraScene";
-
-const menu = [
-  {
-    name: "Pizza Freddy",
-    description: "Pepperoni, mozzarella y un toque de salsa picante secreta.",
-    price: "$12.99",
-  },
-  {
-    name: "Pizza Bonnie",
-    description: "Champiñones, cebolla morada, pimiento y queso azul.",
-    price: "$13.99",
-  },
-  {
-    name: "Pizza Chica",
-    description: "Cuatro quesos, albahaca fresca y un crujiente borde dorado.",
-    price: "$11.99",
-  },
-];
 
 const highlights = [
   {
@@ -38,7 +22,9 @@ const highlights = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const topProducts = await getProducts(3);
+
   return (
     <main className="flex flex-1 flex-col">
       <section className="relative overflow-hidden border-b border-line">
@@ -89,72 +75,67 @@ export default function Home() {
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-16">
-          <div className="lg:sticky lg:top-24">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
             <h2 className="font-display text-4xl text-paper sm:text-5xl">
               Nuestro menú
             </h2>
-            <p className="mt-4 max-w-sm leading-relaxed text-dough/75">
-              Tres clásicos de la casa, horneados al momento sobre una base de
-              fermentación lenta.
+            <p className="mt-4 max-w-xl leading-relaxed text-dough/75">
+              Los clásicos más recientes de la casa, horneados al momento sobre
+              una base de fermentación lenta.
             </p>
+          </div>
 
-            <dl className="mt-8 space-y-4 border-l border-line pl-4">
-              <div>
-                <dt className="text-sm text-muted">Masa</dt>
-                <dd className="text-paper">Fermentación de 48 horas</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted">Horno</dt>
-                <dd className="text-paper">Leña y piedra refractaria</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted">Servicio</dt>
-                <dd className="text-paper">Hasta el cierre del turno</dd>
-              </div>
-            </dl>
+          <Link
+            href="/product"
+            className="inline-flex rounded-[3px] border border-line-strong px-5 py-2.5 text-sm font-bold text-paper transition-colors hover:border-crust hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust"
+          >
+            Ver menú completo
+          </Link>
+        </div>
 
+        <dl className="mt-8 grid grid-cols-1 gap-4 border-y border-line py-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-sm text-muted">Masa</dt>
+            <dd className="text-paper">Fermentación de 48 horas</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted">Horno</dt>
+            <dd className="text-paper">Leña y piedra refractaria</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted">Servicio</dt>
+            <dd className="text-paper">Hasta el cierre del turno</dd>
+          </div>
+        </dl>
+
+        {topProducts.length === 0 ? (
+          <div className="mt-8 flex flex-col items-center justify-center gap-4 border border-dashed border-line-strong bg-panel/50 px-6 py-16 text-center">
+            <p className="font-display text-2xl text-paper">
+              El menú se está preparando
+            </p>
+            <p className="max-w-sm text-sm text-dough/70">
+              Aún no hay pizzas publicadas. Vuelve pronto o contáctanos para
+              consultar la disponibilidad.
+            </p>
             <Link
-              href="/product"
-              className="mt-8 inline-flex rounded-[3px] border border-line-strong px-5 py-2.5 text-sm font-bold text-paper transition-colors hover:border-crust hover:text-crust focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crust"
+              href="/contact"
+              className="mt-2 rounded-[3px] border border-line-strong px-5 py-2.5 text-sm font-bold text-dough transition-colors hover:border-crust hover:text-crust"
             >
-              Ver menú completo
+              Contactar
             </Link>
           </div>
-
-          <div className="paper-grain relative border border-ink/20 bg-paper p-6 text-ink shadow-[10px_10px_0_rgba(0,0,0,0.45)] sm:p-8">
-            <div className="flex items-end justify-between gap-4 border-b border-ink/25 pb-4">
-              <span className="font-display text-2xl">Carta de la casa</span>
-              <span className="text-xs font-semibold text-sauce">Horno en vivo</span>
-            </div>
-
-            <ul>
-              {menu.map((item) => (
-                <li
-                  key={item.name}
-                  className="border-b border-dashed border-ink/25 py-4 last:border-0"
-                >
-                  <div className="flex items-baseline gap-3">
-                    <h3 className="font-display text-xl">{item.name}</h3>
-                    <span
-                      className="mb-1 flex-1 border-b border-dotted border-ink/40"
-                      aria-hidden="true"
-                    />
-                    <span className="font-semibold tabular-nums">{item.price}</span>
-                  </div>
-                  <p className="mt-1 max-w-md text-sm text-ink/70">
-                    {item.description}
-                  </p>
-                </li>
-              ))}
-            </ul>
-
-            <p className="mt-6 text-xs text-ink/60">
-              Los precios incluyen impuestos. Servicio para llevar disponible
-              hasta las 3:30 AM.
-            </p>
+        ) : (
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {topProducts.map((product) => (
+              <CardProduct
+                key={product.id}
+                product={product}
+                canManage={false}
+              />
+            ))}
           </div>
-        </div>
+        )}
       </section>
 
       <section className="border-y border-line bg-panel/40">
