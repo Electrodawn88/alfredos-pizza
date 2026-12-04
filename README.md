@@ -1,36 +1,136 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Alfredo's Pizza
 
-## Getting Started
+Pizzería temática con estética de vieja oficina de seguridad, arcade retro y misterio de medianoche. Sitio web con catálogo público de pizzas, formulario de contacto, panel de inventario para el personal y soporte PWA.
 
-First, run the development server:
+## Capturas
+
+| Inicio | Menú |
+| --- | --- |
+| ![Página de inicio](docs/screenshots/1.png) | ![Menú de pizzas](docs/screenshots/2.png) |
+
+| Experiencia y horario | Iniciar sesión |
+| --- | --- |
+| ![Experiencia y horario](docs/screenshots/6.png) | ![Iniciar sesión](docs/screenshots/5.png) |
+
+| Catálogo (personal) | Nuevo producto |
+| --- | --- |
+| ![Catálogo del personal](docs/screenshots/3.png) | ![Formulario de producto](docs/screenshots/4.png) |
+
+## Características
+
+- **Catálogo público** en `/product`: cualquier visitante puede consultar el menú sin iniciar sesión.
+- **Panel de inventario** para usuarios autenticados: crear, editar y eliminar productos.
+- **Autenticación con Supabase** (email y contraseña) y protección de rutas mediante middleware.
+- **Imágenes de productos** subidas a Supabase Storage (bucket `upload-products`).
+- **Formulario de contacto** que guarda los mensajes en la tabla `contact_messages`.
+- **PWA**: manifest, service worker, caché de páginas públicas, imágenes y página offline.
+- **Diseño responsive** con temática nocturna, tipografías Fraunces e IBM Plex Sans.
+
+## Stack
+
+- [Next.js 16](https://nextjs.org) (App Router, Server Actions, Turbopack)
+- [React 19](https://react.dev)
+- [Tailwind CSS 4](https://tailwindcss.com)
+- [Supabase](https://supabase.com) (Auth, Postgres, Storage)
+- JavaScript (sin TypeScript)
+
+## Requisitos
+
+- Node.js 20.9 o superior
+- npm (el proyecto incluye `package-lock.json`)
+- Un proyecto de Supabase
+
+## Puesta en marcha
+
+```bash
+git clone https://github.com/Electrodawn88/alfredos-pizza.git
+cd alfredos-pizza
+npm install
+```
+
+Crea un archivo `.env.local` a partir de `.env.example`:
+
+```bash
+cp .env.example .env.local
+```
+
+Completa las variables con los datos de tu proyecto de Supabase:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=tu_publishable_key
+```
+
+Inicia el servidor de desarrollo:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Configuración de Supabase
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+El proyecto espera las siguientes tablas y recursos:
 
-## Learn More
+| Recurso | Uso |
+| --- | --- |
+| `products` | Catálogo de pizzas (`name`, `description`, `price`, `image_key`, `created_at`) |
+| `contact_messages` | Mensajes enviados desde `/contact` |
+| Bucket `upload-products` | Imágenes públicas de los productos (límite de 5 MB por imagen) |
 
-To learn more about Next.js, take a look at the following resources:
+Las escrituras sobre `products` están restringidas a usuarios autenticados. Para permitir que visitantes anónimos lean el catálogo, ejecuta el script [`supabase/public-catalog.sql`](supabase/public-catalog.sql) en el SQL Editor de Supabase.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Recuerda configurar también las políticas RLS correspondientes para `contact_messages` (inserción anónima) y para el bucket de Storage.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Rutas
 
-## Deploy on Vercel
+| Ruta | Acceso | Descripción |
+| --- | --- | --- |
+| `/` | Público | Inicio con productos destacados, experiencia y horario |
+| `/product` | Público | Menú completo; muestra acciones de gestión si hay sesión |
+| `/product/new` | Autenticado | Crear un producto |
+| `/product/[id]/edit` | Autenticado | Editar un producto |
+| `/contact` | Público | Formulario de contacto |
+| `/login` | Público | Inicio de sesión del personal |
+| `/register` | Público | Registro de cuenta |
+| `/auth/callback` | Público | Callback de autenticación de Supabase |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run dev      # Servidor de desarrollo
+npm run build    # Build de producción
+npm run start    # Servidor de producción
+npm run lint     # ESLint
+```
+
+## Estructura del proyecto
+
+```
+src/
+├── app/
+│   ├── actions/          # Server Actions (auth, productos, contacto)
+│   ├── components/       # Componentes de UI
+│   ├── database/         # Cliente de Supabase para el servidor
+│   ├── lib/              # Middleware de sesión
+│   ├── login/            # Inicio de sesión
+│   ├── register/         # Registro
+│   ├── product/          # Catálogo y CRUD de productos
+│   ├── contact/          # Formulario de contacto
+│   ├── layout.js         # Layout raíz
+│   └── page.js           # Página de inicio
+├── proxy.js              # Punto de entrada del middleware
+└── ...
+public/                   # Manifest, service worker, iconos y offline
+supabase/                 # Scripts SQL
+docs/screenshots/         # Capturas para este README
+```
+
+## PWA
+
+La aplicación incluye `manifest.webmanifest`, iconos, service worker y una página `offline.html`. Las páginas públicas (`/`, `/contact`, `/login`, `/register`, `/product`) y las imágenes se cachean para permitir la navegación sin conexión.
+
+## Despliegue
+
+Puedes desplegar el proyecto en [Vercel](https://vercel.com/new) o en cualquier plataforma compatible con Next.js. Recuerda definir las variables de entorno `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` en el entorno de producción.
