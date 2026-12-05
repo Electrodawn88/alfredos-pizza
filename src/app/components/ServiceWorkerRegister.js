@@ -16,6 +16,15 @@ function isCacheablePage(pathname) {
   return CACHEABLE_PAGES.has(normalizePathname(pathname));
 }
 
+async function getActiveWorker() {
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    return registration.active || navigator.serviceWorker.controller;
+  } catch {
+    return null;
+  }
+}
+
 function collectAssetUrls() {
   const urls = new Set();
 
@@ -79,15 +88,6 @@ export default function ServiceWorkerRegister() {
     let cancelled = false;
     const timers = [];
 
-    async function getActiveWorker() {
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        return registration.active || navigator.serviceWorker.controller;
-      } catch {
-        return null;
-      }
-    }
-
     if (navigator.onLine) {
       timers.push(
         window.setTimeout(async () => {
@@ -117,6 +117,55 @@ export default function ServiceWorkerRegister() {
     return () => {
       cancelled = true;
       timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    if (!isCacheablePage(pathname)) return;
+    if (!navigator.onLine) return;
+
+    let cancelled = false;
+    const cleanups = [];
+
+    async function warmProductImages() {
+      const worker = await getActiveWorker();
+      if (!worker || cancelled) return;
+
+      const send = (url) => {
+        if (!url || cancelled) return;
+        worker.postMessage({ type: "CACHE_ASSETS", urls: [url] });
+      };
+
+      for (const image of document.querySelectorAll(
+        "img[data-product-image]"
+      )) {
+        if (image.currentSrc) {
+          send(image.currentSrc);
+          continue;
+        }
+
+        const removeListeners = () => {
+          image.removeEventListener("load", handleLoad);
+          image.removeEventListener("error", removeListeners);
+        };
+
+        const handleLoad = () => {
+          removeListeners();
+          send(image.currentSrc);
+        };
+
+        image.addEventListener("load", handleLoad);
+        image.addEventListener("error", removeListeners);
+        cleanups.push(removeListeners);
+      }
+    }
+
+    warmProductImages();
+
+    return () => {
+      cancelled = true;
+      cleanups.forEach((cleanup) => cleanup());
     };
   }, [pathname]);
 

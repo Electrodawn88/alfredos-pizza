@@ -37,6 +37,8 @@ export function CardProduct({ product, canManage = false }) {
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, 384px"
+            loading="eager"
+            data-product-image=""
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         ) : (

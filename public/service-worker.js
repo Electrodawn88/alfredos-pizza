@@ -18,7 +18,7 @@ const PRECACHE_URLS = [
 ];
 
 const CACHEABLE_PAGES = new Set(["/", "/product", "/contact"]);
-const MAX_IMAGE_ENTRIES = 80;
+const MAX_IMAGE_ENTRIES = 200;
 const ASSET_EXTENSIONS =
   /\.(?:css|js|mjs|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
 const IMAGE_EXTENSIONS = /\.(?:svg|png|jpe?g|gif|webp|avif|ico)$/i;
@@ -36,6 +36,14 @@ function isCacheablePage(pathname) {
   return CACHEABLE_PAGES.has(normalizePathname(pathname));
 }
 
+function decodeSearch(search) {
+  try {
+    return decodeURIComponent(search);
+  } catch {
+    return search;
+  }
+}
+
 function isSupabaseProductImage(url) {
   return url.pathname.startsWith(
     "/storage/v1/object/public/upload-products/"
@@ -43,10 +51,16 @@ function isSupabaseProductImage(url) {
 }
 
 function isNextProductImage(url) {
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname !== "/_next/image"
+  ) {
+    return false;
+  }
+
   return (
-    url.origin === self.location.origin &&
-    url.pathname === "/_next/image" &&
-    url.search.includes("upload-products")
+    url.search.includes("upload-products") ||
+    decodeSearch(url.search).includes("upload-products")
   );
 }
 

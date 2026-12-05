@@ -129,7 +129,7 @@ docs/screenshots/         # Capturas para este README
 
 ## PWA
 
-La aplicación incluye `manifest.webmanifest`, iconos, service worker y una página `offline.html`. El service worker cachea `/_next/static`, estilos, fuentes, imágenes de producto y los assets cargados por la página.
+La aplicación incluye `manifest.webmanifest`, iconos, service worker y una página `offline.html`. El service worker cachea `/_next/static`, estilos, fuentes, imágenes de producto y los assets cargados por la página. Al visitar una página con productos se descargan todas sus imágenes, incluidas las que están fuera de pantalla.
 
 Solo se guardan para uso offline las páginas públicas visitadas previamente: `/`, `/product` y `/contact`. El HTML se almacena en una versión anónima, sin cookies ni email de sesión. Las rutas autenticadas, Server Actions y peticiones RSC no se cachean. Al cerrar sesión se elimina la caché de páginas, pero se conservan las imágenes y los assets estáticos.
 
