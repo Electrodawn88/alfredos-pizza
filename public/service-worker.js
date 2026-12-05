@@ -1,5 +1,14 @@
-const STATIC_CACHE = "alfredos-static-v1";
-const IMAGE_CACHE = "alfredos-images-v1";
+const STATIC_CACHE = "alfredos-static-v2";
+const ASSETS_CACHE = "alfredos-assets-v2";
+const IMAGE_CACHE = "alfredos-images-v2";
+const PAGES_CACHE = "alfredos-pages-v2";
+
+const CURRENT_CACHES = [
+  STATIC_CACHE,
+  ASSETS_CACHE,
+  IMAGE_CACHE,
+  PAGES_CACHE,
+];
 
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
@@ -8,7 +17,260 @@ const PRECACHE_URLS = [
   "/icons/icon-512.png",
 ];
 
-const PUBLIC_PAGES = new Set(["/", "/contact", "/login", "/register", "/product"]);
+const CACHEABLE_PAGES = new Set(["/", "/product", "/contact"]);
+const MAX_IMAGE_ENTRIES = 80;
+const ASSET_EXTENSIONS =
+  /\.(?:css|js|mjs|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
+const IMAGE_EXTENSIONS = /\.(?:svg|png|jpe?g|gif|webp|avif|ico)$/i;
+
+function normalizePathname(pathname) {
+  if (!pathname || pathname === "/") return "/";
+  return pathname.replace(/\/+$/, "");
+}
+
+function pageCacheKey(pathname) {
+  return new URL(normalizePathname(pathname), self.location.origin).toString();
+}
+
+function isCacheablePage(pathname) {
+  return CACHEABLE_PAGES.has(normalizePathname(pathname));
+}
+
+function isSupabaseProductImage(url) {
+  return url.pathname.startsWith(
+    "/storage/v1/object/public/upload-products/"
+  );
+}
+
+function isNextProductImage(url) {
+  return (
+    url.origin === self.location.origin &&
+    url.pathname === "/_next/image" &&
+    url.search.includes("upload-products")
+  );
+}
+
+function isAllowedAssetUrl(url) {
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  if (isSupabaseProductImage(url) || isNextProductImage(url)) return true;
+  if (url.origin !== self.location.origin) return false;
+  if (url.pathname === "/service-worker.js") return false;
+  if (url.pathname.startsWith("/_next/static/")) return true;
+  if (url.pathname.startsWith("/icons/")) return true;
+  return ASSET_EXTENSIONS.test(url.pathname);
+}
+
+function assetCacheName(url) {
+  if (
+    url.origin === self.location.origin &&
+    url.pathname.startsWith("/_next/static/")
+  ) {
+    return STATIC_CACHE;
+  }
+
+  if (
+    isSupabaseProductImage(url) ||
+    isNextProductImage(url) ||
+    IMAGE_EXTENSIONS.test(url.pathname)
+  ) {
+    return IMAGE_CACHE;
+  }
+
+  return ASSETS_CACHE;
+}
+
+function isCacheableAssetResponse(response) {
+  if (!response) return false;
+  if (response.headers.get("vary") === "*") return false;
+  if (response.type === "opaque") return true;
+  if (!response.ok || response.status === 206) return false;
+  return response.type === "basic" || response.type === "cors";
+}
+
+function isCacheableHtmlResponse(response, expectedUrl) {
+  if (!response || !response.ok || response.type !== "basic") return false;
+  if (response.redirected) return false;
+  if (response.headers.get("vary") === "*") return false;
+
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("text/html")) return false;
+
+  try {
+    const finalUrl = new URL(response.url);
+    const expected = new URL(expectedUrl);
+
+    return (
+      finalUrl.origin === expected.origin &&
+      normalizePathname(finalUrl.pathname) ===
+        normalizePathname(expected.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+
+  if (keys.length <= maxEntries) return;
+
+  await Promise.all(
+    keys.slice(0, keys.length - maxEntries).map((key) => cache.delete(key))
+  );
+}
+
+async function readCachedPage(pathname) {
+  const cache = await caches.open(PAGES_CACHE);
+  return cache.match(pageCacheKey(pathname), { ignoreVary: true });
+}
+
+async function cachePublicPage(pathname) {
+  const normalized = normalizePathname(pathname);
+  if (!CACHEABLE_PAGES.has(normalized)) return;
+
+  const key = pageCacheKey(normalized);
+  const cache = await caches.open(PAGES_CACHE);
+
+  if (await cache.match(key, { ignoreVary: true })) return;
+
+  try {
+    const response = await fetch(key, {
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Accept: "text/html" },
+    });
+
+    if (!isCacheableHtmlResponse(response, key)) return;
+
+    await cache.put(key, response);
+  } catch {
+    return;
+  }
+}
+
+async function fetchAndCache(request, cache, cacheName) {
+  const response = await fetch(request);
+
+  if (isCacheableAssetResponse(response)) {
+    await cache.put(request, response.clone());
+
+    if (cacheName === IMAGE_CACHE) {
+      await trimCache(cacheName, MAX_IMAGE_ENTRIES);
+    }
+  }
+
+  return response;
+}
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request, { ignoreVary: true });
+
+  if (cached) return cached;
+
+  try {
+    return await fetchAndCache(request, cache, cacheName);
+  } catch (error) {
+    const fallback = await cache.match(request, { ignoreVary: true });
+    if (fallback) return fallback;
+    throw error;
+  }
+}
+
+async function staleWhileRevalidate(request, cacheName, event) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request, { ignoreVary: true });
+  const network = fetchAndCache(request, cache, cacheName).catch(() => null);
+
+  if (event) event.waitUntil(network);
+  if (cached) return cached;
+
+  const response = await network;
+  if (response) return response;
+
+  throw new Error("Offline");
+}
+
+async function handleNavigation(request) {
+  const url = new URL(request.url);
+  const cacheable = isCacheablePage(url.pathname);
+
+  try {
+    const response = await fetch(request);
+
+    if (!cacheable || response.ok) return response;
+
+    const cached = await readCachedPage(url.pathname);
+    return cached || response;
+  } catch (error) {
+    if (cacheable) {
+      const cached = await readCachedPage(url.pathname);
+      if (cached) return cached;
+    }
+
+    const offline = await caches.match("/offline.html");
+    if (offline) return offline;
+
+    throw error;
+  }
+}
+
+async function runLimited(items, limit, task) {
+  let index = 0;
+
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (index < items.length) {
+        const item = items[index];
+        index += 1;
+        await task(item);
+      }
+    }
+  );
+
+  await Promise.all(workers);
+}
+
+async function cacheAssets(urls) {
+  const uniqueUrls = Array.from(new Set(urls)).slice(0, 120);
+
+  await runLimited(uniqueUrls, 6, async (rawUrl) => {
+    let url;
+
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return;
+    }
+
+    if (!isAllowedAssetUrl(url)) return;
+
+    const cacheName = assetCacheName(url);
+    const cache = await caches.open(cacheName);
+
+    if (await cache.match(url.toString(), { ignoreVary: true })) return;
+
+    try {
+      const response = await fetch(url.toString(), {
+        credentials:
+          url.origin === self.location.origin ? "same-origin" : "omit",
+        cache: "no-cache",
+      });
+
+      if (!isCacheableAssetResponse(response)) return;
+
+      await cache.put(url.toString(), response.clone());
+
+      if (cacheName === IMAGE_CACHE) {
+        await trimCache(cacheName, MAX_IMAGE_ENTRIES);
+      }
+    } catch {
+      return;
+    }
+  });
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -22,7 +284,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) =>
       Promise.all(
         cacheNames
-          .filter((name) => name !== STATIC_CACHE && name !== IMAGE_CACHE)
+          .filter((name) => !CURRENT_CACHES.includes(name))
           .map((name) => caches.delete(name))
       )
     )
@@ -31,56 +293,33 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "CLEAR_CACHES") {
+  const data = event.data || {};
+
+  if (data.type === "CACHE_PUBLIC_PAGE" && typeof data.pathname === "string") {
+    event.waitUntil(cachePublicPage(data.pathname));
+    return;
+  }
+
+  if (data.type === "CACHE_ASSETS" && Array.isArray(data.urls)) {
+    event.waitUntil(cacheAssets(data.urls));
+    return;
+  }
+
+  if (data.type === "CLEAR_PRIVATE_CACHES") {
+    event.waitUntil(caches.delete(PAGES_CACHE));
+    return;
+  }
+
+  if (data.type === "CLEAR_CACHES") {
     event.waitUntil(
-      caches.keys().then((cacheNames) =>
-        Promise.all(cacheNames.map((name) => caches.delete(name)))
-      )
+      caches
+        .keys()
+        .then((cacheNames) =>
+          Promise.all(cacheNames.map((name) => caches.delete(name)))
+        )
     );
   }
 });
-
-function isSupabaseProductImage(url) {
-  return url.pathname.startsWith("/storage/v1/object/public/upload-products/");
-}
-
-function isNextPublicImage(url) {
-  return (
-    url.origin === self.location.origin &&
-    url.pathname === "/_next/image" &&
-    url.search.includes("upload-products")
-  );
-}
-
-async function cacheFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-
-  if (cached) return cached;
-
-  const response = await fetch(request);
-  if (response && response.ok) {
-    cache.put(request, response.clone());
-  }
-  return response;
-}
-
-async function networkOnly(request) {
-  return fetch(request);
-}
-
-async function navigationNetworkFirst(request) {
-  try {
-    return await fetch(request);
-  } catch {
-    const url = new URL(request.url);
-    if (PUBLIC_PAGES.has(url.pathname)) {
-      const offline = await caches.match("/offline.html");
-      if (offline) return offline;
-    }
-    throw new Error("Offline");
-  }
-}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -89,7 +328,6 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Assets estáticos inmutables de Next.js
   if (
     url.origin === self.location.origin &&
     url.pathname.startsWith("/_next/static/")
@@ -98,18 +336,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Imágenes públicas del bucket de productos
-  if (isSupabaseProductImage(url) || isNextPublicImage(url)) {
+  if (isSupabaseProductImage(url) || isNextProductImage(url)) {
     event.respondWith(cacheFirst(request, IMAGE_CACHE));
     return;
   }
 
-  // Navegación: network-first sin guardar HTML ni respuestas RSC
   if (request.mode === "navigate") {
-    event.respondWith(navigationNetworkFirst(request));
+    event.respondWith(handleNavigation(request));
     return;
   }
 
-  // Todo lo demás: solo red (nunca cachear datos autenticados)
-  event.respondWith(networkOnly(request));
+  if (isAllowedAssetUrl(url)) {
+    const cacheName = assetCacheName(url);
+    event.respondWith(
+      cacheName === STATIC_CACHE
+        ? cacheFirst(request, cacheName)
+        : staleWhileRevalidate(request, cacheName, event)
+    );
+    return;
+  }
+
+  event.respondWith(fetch(request));
 });

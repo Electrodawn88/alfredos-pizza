@@ -23,7 +23,7 @@ Pizzería temática con estética de vieja oficina de seguridad, arcade retro y 
 - **Autenticación con Supabase** (email y contraseña) y protección de rutas mediante middleware.
 - **Imágenes de productos** subidas a Supabase Storage (bucket `upload-products`).
 - **Formulario de contacto** que guarda los mensajes en la tabla `contact_messages`.
-- **PWA**: manifest, service worker, caché de páginas públicas, imágenes y página offline.
+- **PWA**: manifest, service worker, caché de páginas visitadas, assets, fuentes, estilos e imágenes, y página offline.
 - **Diseño responsive** con temática nocturna, tipografías Fraunces e IBM Plex Sans.
 
 ## Stack
@@ -129,7 +129,9 @@ docs/screenshots/         # Capturas para este README
 
 ## PWA
 
-La aplicación incluye `manifest.webmanifest`, iconos, service worker y una página `offline.html`. Las páginas públicas (`/`, `/contact`, `/login`, `/register`, `/product`) y las imágenes se cachean para permitir la navegación sin conexión.
+La aplicación incluye `manifest.webmanifest`, iconos, service worker y una página `offline.html`. El service worker cachea `/_next/static`, estilos, fuentes, imágenes de producto y los assets cargados por la página.
+
+Solo se guardan para uso offline las páginas públicas visitadas previamente: `/`, `/product` y `/contact`. El HTML se almacena en una versión anónima, sin cookies ni email de sesión. Las rutas autenticadas, Server Actions y peticiones RSC no se cachean. Al cerrar sesión se elimina la caché de páginas, pero se conservan las imágenes y los assets estáticos.
 
 ## Despliegue
 

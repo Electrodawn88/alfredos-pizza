@@ -18,8 +18,12 @@ export function LogoutButton() {
         return;
       }
 
-      if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({ type: "CLEAR_CACHES" });
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.ready
+          .then((registration) =>
+            registration.active?.postMessage({ type: "CLEAR_PRIVATE_CACHES" })
+          )
+          .catch(() => {});
       }
 
       router.replace("/login");
