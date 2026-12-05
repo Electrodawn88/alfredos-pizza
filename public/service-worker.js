@@ -17,10 +17,12 @@ const PRECACHE_URLS = [
   "/icons/icon-512.png",
 ];
 
+const PRECACHED_PATHS = new Set(PRECACHE_URLS);
+
 const CACHEABLE_PAGES = new Set(["/", "/product", "/contact"]);
 const MAX_IMAGE_ENTRIES = 200;
 const ASSET_EXTENSIONS =
-  /\.(?:css|js|mjs|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
+  /\.(?:css|js|mjs|webmanifest|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
 const IMAGE_EXTENSIONS = /\.(?:svg|png|jpe?g|gif|webp|avif|ico)$/i;
 
 function normalizePathname(pathname) {
@@ -34,6 +36,13 @@ function pageCacheKey(pathname) {
 
 function isCacheablePage(pathname) {
   return CACHEABLE_PAGES.has(normalizePathname(pathname));
+}
+
+function isPrecachedUrl(url) {
+  return (
+    url.origin === self.location.origin &&
+    PRECACHED_PATHS.has(normalizePathname(url.pathname))
+  );
 }
 
 function decodeSearch(search) {
@@ -77,7 +86,8 @@ function isAllowedAssetUrl(url) {
 function assetCacheName(url) {
   if (
     url.origin === self.location.origin &&
-    url.pathname.startsWith("/_next/static/")
+    (url.pathname.startsWith("/_next/static/") ||
+      url.pathname === "/manifest.webmanifest")
   ) {
     return STATIC_CACHE;
   }
@@ -206,6 +216,16 @@ async function staleWhileRevalidate(request, cacheName, event) {
   throw new Error("Offline");
 }
 
+async function networkOnly(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    return new Response(null, { status: 503, statusText: "Offline" });
+  }
+}
+
 async function handleNavigation(request) {
   const url = new URL(request.url);
   const cacheable = isCacheablePage(url.pathname);
@@ -288,7 +308,17 @@ async function cacheAssets(urls) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(STATIC_CACHE).then((cache) =>
+      Promise.all(
+        PRECACHE_URLS.map(async (url) => {
+          try {
+            await cache.add(url);
+          } catch {
+            return;
+          }
+        })
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -342,6 +372,11 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
+  if (isPrecachedUrl(url)) {
+    event.respondWith(cacheFirst(request, STATIC_CACHE));
+    return;
+  }
+
   if (
     url.origin === self.location.origin &&
     url.pathname.startsWith("/_next/static/")
@@ -370,5 +405,5 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(fetch(request));
+  event.respondWith(networkOnly(request));
 });

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const CACHEABLE_PAGES = new Set(["/", "/product", "/contact"]);
 const ASSET_EXTENSIONS =
-  /\.(?:css|js|mjs|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
+  /\.(?:css|js|mjs|webmanifest|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
 
 function normalizePathname(pathname) {
   if (!pathname || pathname === "/") return "/";
