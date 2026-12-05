@@ -133,6 +133,8 @@ La aplicación incluye `manifest.webmanifest`, iconos, service worker y una pág
 
 Solo se guardan para uso offline las páginas públicas visitadas previamente: `/`, `/product` y `/contact`. El HTML se almacena en una versión anónima, sin cookies ni email de sesión. Las rutas autenticadas, Server Actions y peticiones RSC no se cachean. Al cerrar sesión se elimina la caché de páginas, pero se conservan las imágenes y los assets estáticos.
 
+Si no hay conexión, `/login` y `/register` muestran una pantalla de “Fuera de servicio”, tanto al navegar a esas rutas como si la conexión se pierde mientras están abiertas.
+
 ## Despliegue
 
 Puedes desplegar el proyecto en [Vercel](https://vercel.com/new) o en cualquier plataforma compatible con Next.js. Recuerda definir las variables de entorno `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` en el entorno de producción.

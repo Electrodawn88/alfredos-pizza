@@ -6,6 +6,6 @@ export async function proxy(request) {
 
 export const config = {
   matcher: [
-    "/((?!_next|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|mjs|map|json|txt|xml|webmanifest|woff|woff2|ttf)$).*)",
+    "/((?!_next|favicon\\.ico|.*\\.(?:html|svg|png|jpg|jpeg|gif|webp|ico|css|js|mjs|map|json|txt|xml|webmanifest|woff|woff2|ttf)$).*)",
   ],
 };

@@ -1,7 +1,7 @@
-const STATIC_CACHE = "alfredos-static-v2";
-const ASSETS_CACHE = "alfredos-assets-v2";
-const IMAGE_CACHE = "alfredos-images-v2";
-const PAGES_CACHE = "alfredos-pages-v2";
+const STATIC_CACHE = "alfredos-static-v3";
+const ASSETS_CACHE = "alfredos-assets-v3";
+const IMAGE_CACHE = "alfredos-images-v3";
+const PAGES_CACHE = "alfredos-pages-v3";
 
 const CURRENT_CACHES = [
   STATIC_CACHE,
@@ -13,6 +13,7 @@ const CURRENT_CACHES = [
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/offline.html",
+  "/offline-auth.html",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];
@@ -20,6 +21,7 @@ const PRECACHE_URLS = [
 const PRECACHED_PATHS = new Set(PRECACHE_URLS);
 
 const CACHEABLE_PAGES = new Set(["/", "/product", "/contact"]);
+const AUTH_PAGES = new Set(["/login", "/register"]);
 const MAX_IMAGE_ENTRIES = 200;
 const ASSET_EXTENSIONS =
   /\.(?:css|js|mjs|webmanifest|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$/i;
@@ -149,6 +151,15 @@ async function readCachedPage(pathname) {
   return cache.match(pageCacheKey(pathname), { ignoreVary: true });
 }
 
+async function getOfflineFallback(pathname) {
+  if (AUTH_PAGES.has(normalizePathname(pathname))) {
+    const authFallback = await caches.match("/offline-auth.html");
+    if (authFallback) return authFallback;
+  }
+
+  return caches.match("/offline.html");
+}
+
 async function cachePublicPage(pathname) {
   const normalized = normalizePathname(pathname);
   if (!CACHEABLE_PAGES.has(normalized)) return;
@@ -236,15 +247,18 @@ async function handleNavigation(request) {
     if (!cacheable || response.ok) return response;
 
     const cached = await readCachedPage(url.pathname);
-    return cached || response;
+    if (cached) return cached;
+
+    const fallback = await getOfflineFallback(url.pathname);
+    return fallback || response;
   } catch (error) {
     if (cacheable) {
       const cached = await readCachedPage(url.pathname);
       if (cached) return cached;
     }
 
-    const offline = await caches.match("/offline.html");
-    if (offline) return offline;
+    const fallback = await getOfflineFallback(url.pathname);
+    if (fallback) return fallback;
 
     throw error;
   }
